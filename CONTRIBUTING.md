@@ -11,6 +11,7 @@ git clone https://github.com/ptrvsrg/litellm-memory-mcp.git
 cd litellm-memory-mcp
 go test ./...
 go vet ./...
+make lint
 ```
 
 Для запуска сервера задайте `LITELLM_BASE_URL` и `LITELLM_API_KEY`, затем выполните:
@@ -24,6 +25,7 @@ go run ./cmd/server
 - запустите `gofmt -w` для изменённых Go-файлов
 - проверьте `go test -race ./...`
 - проверьте `go vet ./...`
+- проверьте `make lint`
 - не добавляйте ключи, токены и другие секреты
 - обновите документацию, если меняется публичное поведение
 - добавьте тесты для новой логики

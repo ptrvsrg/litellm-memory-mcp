@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -60,12 +61,16 @@ func runStdio(ctx context.Context, server *sdkmcp.Server, logger *log.Logger) er
 func runHTTP(ctx context.Context, cfg config.Config, server *sdkmcp.Server, logger *log.Logger) error {
 	handler := sdkmcp.NewStreamableHTTPHandler(func(*http.Request) *sdkmcp.Server { return server }, &sdkmcp.StreamableHTTPOptions{})
 
-	httpServer := &http.Server{Addr: fmt.Sprintf(":%d", cfg.MCPPort), Handler: handler}
+	httpServer := &http.Server{
+		Addr:              fmt.Sprintf(":%d", cfg.MCPPort),
+		Handler:           handler,
+		ReadHeaderTimeout: 10 * time.Second,
+	}
 
 	go func() {
 		<-ctx.Done()
 
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), cfg.HTTPTimeout)
+		shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cfg.HTTPTimeout)
 		defer cancel()
 
 		_ = httpServer.Shutdown(shutdownCtx)

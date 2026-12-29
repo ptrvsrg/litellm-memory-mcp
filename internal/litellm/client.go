@@ -13,7 +13,7 @@ import (
 	"github.com/ptrvsrg/litellm-memory-mcp/internal/config"
 )
 
-type LiteLLMClient struct {
+type Client struct {
 	baseURL    string
 	apiKey     string
 	httpClient *http.Client
@@ -31,8 +31,8 @@ func (e *APIError) Error() string {
 	return fmt.Sprintf("LiteLLM API %s: %s", e.Status, e.Message)
 }
 
-func NewClient(cfg config.Config) *LiteLLMClient {
-	return &LiteLLMClient{
+func NewClient(cfg config.Config) *Client {
+	return &Client{
 		baseURL: cfg.LiteLLMBaseURL,
 		apiKey:  cfg.LiteLLMAPIKey,
 		httpClient: &http.Client{
@@ -41,7 +41,7 @@ func NewClient(cfg config.Config) *LiteLLMClient {
 	}
 }
 
-func (c *LiteLLMClient) request(ctx context.Context, method, path string, body any, out any) error {
+func (c *Client) request(ctx context.Context, method, path string, body any, out any) error {
 	reader, err := encodeRequestBody(body)
 	if err != nil {
 		return err
@@ -59,7 +59,9 @@ func (c *LiteLLMClient) request(ctx context.Context, method, path string, body a
 		return fmt.Errorf("call LiteLLM: %w", err)
 	}
 
-	defer resp.Body.Close()
+	defer func() {
+		_ = resp.Body.Close()
+	}()
 
 	data, err := readResponseBody(resp)
 	if err != nil {
@@ -90,7 +92,7 @@ func encodeRequestBody(body any) (io.Reader, error) {
 	return bytes.NewReader(data), nil
 }
 
-func (c *LiteLLMClient) newRequest(ctx context.Context, method, path string, body io.Reader) (*http.Request, error) {
+func (c *Client) newRequest(ctx context.Context, method, path string, body io.Reader) (*http.Request, error) {
 	req, err := http.NewRequestWithContext(ctx, method, c.baseURL+path, body)
 	if err != nil {
 		return nil, fmt.Errorf("create LiteLLM request: %w", err)
@@ -160,7 +162,7 @@ func decodeResponse(data []byte, output any) error {
 	return nil
 }
 
-func (c *LiteLLMClient) Upsert(ctx context.Context, key, content string, tags []string) (map[string]any, error) {
+func (c *Client) Upsert(ctx context.Context, key, content string, tags []string) (map[string]any, error) {
 	var out map[string]any
 
 	err := c.request(
@@ -177,7 +179,7 @@ func (c *LiteLLMClient) Upsert(ctx context.Context, key, content string, tags []
 	return out, nil
 }
 
-func (c *LiteLLMClient) Get(ctx context.Context, key string) (map[string]any, error) {
+func (c *Client) Get(ctx context.Context, key string) (map[string]any, error) {
 	var out map[string]any
 
 	err := c.request(ctx, http.MethodGet, "/v1/memory/"+url.PathEscape(key), nil, &out)
@@ -188,7 +190,7 @@ func (c *LiteLLMClient) Get(ctx context.Context, key string) (map[string]any, er
 	return out, nil
 }
 
-func (c *LiteLLMClient) List(ctx context.Context, prefix string, limit, page int) (any, error) {
+func (c *Client) List(ctx context.Context, prefix string, limit, page int) (any, error) {
 	query := url.Values{"limit": {fmt.Sprint(limit)}, "page": {fmt.Sprint(page)}}
 
 	if prefix != "" {
@@ -205,7 +207,7 @@ func (c *LiteLLMClient) List(ctx context.Context, prefix string, limit, page int
 	return out, nil
 }
 
-func (c *LiteLLMClient) Delete(ctx context.Context, key string) error {
+func (c *Client) Delete(ctx context.Context, key string) error {
 	err := c.request(ctx, http.MethodDelete, "/v1/memory/"+url.PathEscape(key), nil, nil)
 	if err != nil {
 		return err

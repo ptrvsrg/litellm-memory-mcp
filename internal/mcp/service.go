@@ -7,11 +7,11 @@ import (
 )
 
 type ToolService struct {
-	client    *litellm.LiteLLMClient
+	client    *litellm.Client
 	namespace string
 }
 
-func NewService(client *litellm.LiteLLMClient, namespace string) *ToolService {
+func NewService(client *litellm.Client, namespace string) *ToolService {
 	return &ToolService{
 		client:    client,
 		namespace: namespace,

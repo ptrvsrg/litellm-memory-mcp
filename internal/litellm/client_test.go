@@ -2,6 +2,7 @@ package litellm
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"strings"
@@ -50,8 +51,8 @@ func TestRequestTranslatesHTTPError(t *testing.T) {
 		t.Fatal("expected API error")
 	}
 
-	apiErr, ok := err.(*APIError)
-	if !ok {
+	var apiErr *APIError
+	if !errors.As(err, &apiErr) {
 		t.Fatalf("error type = %T, want *APIError", err)
 	}
 
@@ -64,8 +65,8 @@ func TestRequestTranslatesHTTPError(t *testing.T) {
 	}
 }
 
-func newTestClient(roundTrip roundTripFunc) *LiteLLMClient {
-	return &LiteLLMClient{
+func newTestClient(roundTrip roundTripFunc) *Client {
+	return &Client{
 		baseURL: "http://litellm.test",
 		apiKey:  "test-key",
 		httpClient: &http.Client{

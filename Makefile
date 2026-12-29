@@ -1,13 +1,16 @@
 GO ?= go
 IMAGE ?= litellm-memory-mcp
 
-.PHONY: fmt fmt-check test vet security build docker-build ci
+.PHONY: fmt fmt-check lint test vet security build docker-build ci
 
 fmt:
 	$(GO)fmt -w cmd internal pkg
 
 fmt-check:
 	@test -z "$$($(GO)fmt -l cmd internal pkg)"
+
+lint:
+	golangci-lint run
 
 test:
 	$(GO) test -race -cover ./...
@@ -27,6 +30,7 @@ docker-build:
 
 ci:
 	$(MAKE) fmt-check
+	$(MAKE) lint
 	$(GO) test -race -cover ./...
 	$(GO) vet ./...
 	$(GO) mod verify

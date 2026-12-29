@@ -211,6 +211,7 @@ Workflow `.github/workflows/ci-cd.yml` запускается для pull reques
 На этапе CI выполняются:
 
 - проверка форматирования `gofmt`
+- `golangci-lint` с конфигурацией `.golangci.yml`
 - `go test -race -cover ./...`
 - `go vet ./...`
 - `go mod verify`
@@ -239,7 +240,11 @@ ghcr.io/<owner>/litellm-memory-mcp
 ## Проверка
 
 ```bash
-go test ./...
+make fmt-check
+make lint
+make test
+make vet
+go mod verify
 ```
 
 ## Open Source
