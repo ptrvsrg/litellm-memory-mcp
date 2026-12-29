@@ -32,6 +32,34 @@ func TestCompactEntries(t *testing.T) {
 	}
 }
 
+func TestCompactEntriesReadsTagsFromMetadata(t *testing.T) {
+	response := map[string]any{
+		"data": []any{
+			map[string]any{
+				"memory_key": "team-core:project:billing:fact:postgres",
+				"value":      "Use migrations",
+				"metadata": map[string]any{
+					"tags": []any{"namespace:team-core", "scope:project", "project:billing"},
+				},
+			},
+		},
+	}
+
+	entries := compactEntries(response)
+	if len(entries) != 1 {
+		t.Fatalf("got %d entries, want 1", len(entries))
+	}
+
+	tags, ok := entries[0]["tags"].([]any)
+	if !ok {
+		t.Fatalf("tags = %#v, want []any", entries[0]["tags"])
+	}
+
+	if len(tags) != 3 || tags[2] != "project:billing" {
+		t.Fatalf("unexpected tags %#v", tags)
+	}
+}
+
 func TestSearchEntries(t *testing.T) {
 	entries := []map[string]any{
 		{"key": "global:rule:postgres", "content": "Use migrations"},

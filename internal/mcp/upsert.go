@@ -33,7 +33,12 @@ func (s *ToolService) handleUpsert(ctx context.Context, request *mcp.CallToolReq
 		return errorResult(err)
 	}
 
-	response, err := s.client.Upsert(ctx, key, args.Content, args.Tags)
+	tags, err := upsertTags(s.namespace, args.Scope, args.ProjectName, args.Tags)
+	if err != nil {
+		return errorResult(err)
+	}
+
+	response, err := s.client.Upsert(ctx, key, args.Content, tags)
 	if err != nil {
 		return errorResult(err)
 	}
@@ -72,4 +77,26 @@ func validateUpsertArgs(args *upsertArgs) error {
 	}
 
 	return nil
+}
+
+func upsertTags(namespace, scope, project string, customTags []string) ([]string, error) {
+	tags := make([]string, 0, len(customTags)+3)
+	tags = append(tags, customTags...)
+
+	if namespace != "" {
+		tags = append(tags, "namespace:"+namespace)
+	}
+
+	tags = append(tags, "scope:"+scope)
+
+	if scope == "project" {
+		projectSlug, err := keynorm.NormalizeSegment(project, "project_name", true)
+		if err != nil {
+			return nil, err
+		}
+
+		tags = append(tags, "project:"+projectSlug)
+	}
+
+	return tags, nil
 }

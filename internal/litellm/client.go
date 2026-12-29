@@ -169,7 +169,12 @@ func (c *Client) Upsert(ctx context.Context, key, content string, tags []string)
 		ctx,
 		http.MethodPut,
 		"/v1/memory/"+url.PathEscape(key),
-		map[string]any{"content": content, "tags": tags},
+		map[string]any{
+			"value": content,
+			"metadata": map[string]any{
+				"tags": tags,
+			},
+		},
 		&out,
 	)
 	if err != nil {

@@ -46,6 +46,7 @@ func compactEntry(item map[string]any) map[string]any {
 	copyField(item, entry, "key")
 	copyField(item, entry, "content")
 	copyField(item, entry, "tags")
+	copyMetadataTags(item, entry)
 
 	if _, ok := entry["key"]; !ok {
 		copyField(item, entry, "memory_key", "key")
@@ -60,6 +61,19 @@ func compactEntry(item map[string]any) map[string]any {
 	}
 
 	return entry
+}
+
+func copyMetadataTags(source, destination map[string]any) {
+	if _, ok := destination["tags"]; ok {
+		return
+	}
+
+	metadata, ok := source["metadata"].(map[string]any)
+	if !ok {
+		return
+	}
+
+	copyField(metadata, destination, "tags")
 }
 
 func copyField(source, destination map[string]any, sourceKey string, destinationKey ...string) {

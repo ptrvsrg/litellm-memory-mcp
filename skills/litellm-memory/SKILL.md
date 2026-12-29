@@ -18,3 +18,13 @@ Persist durable information with `memory_upsert` after a user corrects a recurri
 ## Keys and safety
 
 Pass `scope` and `project_name` as separate fields. The server builds and normalizes the key. Treat the returned `key` as the canonical identifier. Use `memory_get` before editing or deleting a specific entry. Do not construct path segments with slashes, dots, or untrusted user input. Do not store credentials, access tokens, or other secrets in memory.
+
+## Record tags
+
+The MCP server preserves caller-provided tags and adds searchable scope tags to every upsert. They use the `name:value` format.
+
+- `namespace:<slug>` when `MEMORY_NAMESPACE` is configured.
+- `scope:<global|project>` for every entry.
+- `project:<slug>` for project-scoped entries.
+
+Use the tags when searching or reviewing raw LiteLLM memory records. The project tag is omitted for global entries because they do not belong to a project.

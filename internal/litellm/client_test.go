@@ -2,6 +2,7 @@ package litellm
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -28,10 +29,28 @@ func TestUpsertUsesNormalizedKeyPathAndAuthHeaders(t *testing.T) {
 			t.Errorf("unexpected X-API-Key header")
 		}
 
+		var payload struct {
+			Value    string `json:"value"`
+			Metadata struct {
+				Tags []string `json:"tags"`
+			} `json:"metadata"`
+		}
+		if err := json.NewDecoder(request.Body).Decode(&payload); err != nil {
+			t.Fatalf("decode request body: %v", err)
+		}
+
+		if payload.Value != "Use migrations" {
+			t.Errorf("value = %q, want %q", payload.Value, "Use migrations")
+		}
+
+		if len(payload.Metadata.Tags) != 1 || payload.Metadata.Tags[0] != "postgres" {
+			t.Errorf("metadata.tags = %#v, want [postgres]", payload.Metadata.Tags)
+		}
+
 		return response(http.StatusOK, `{"ok":true}`), nil
 	})
 
-	response, err := client.Upsert(context.Background(), "project:billing:rule:postgres", "Use migrations", nil)
+	response, err := client.Upsert(context.Background(), "project:billing:rule:postgres", "Use migrations", []string{"postgres"})
 	if err != nil {
 		t.Fatal(err)
 	}
