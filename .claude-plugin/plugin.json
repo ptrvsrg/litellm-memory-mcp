@@ -1,0 +1,9 @@
+{
+  "name": "litellm-memory",
+  "version": "1.0.0",
+  "description": "LiteLLM /v1/memory MCP tools with deterministic project and global keys.",
+  "author": {
+    "name": "litellm-memory-mcp contributors"
+  },
+  "mcpServers": "./.mcp.json"
+}

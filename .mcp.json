@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "litellm_memory": {
+      "command": "docker",
+      "args": [
+        "run", "--rm", "-i",
+        "--add-host=host.docker.internal:host-gateway",
+        "-e", "LITELLM_BASE_URL",
+        "-e", "LITELLM_API_KEY",
+        "-e", "MEMORY_NAMESPACE",
+        "ghcr.io/ptrvsrg/litellm-memory-mcp:latest"
+      ]
+    }
+  }
+}

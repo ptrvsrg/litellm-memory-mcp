@@ -1,0 +1,254 @@
+name: CI/CD
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - master
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-cd-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  GOFLAGS: -mod=readonly
+  GOTOOLCHAIN: auto
+
+jobs:
+  format:
+    name: Check formatting
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Verify gofmt
+        shell: bash
+        run: |
+          files="$(gofmt -l cmd internal pkg)"
+
+          if [[ -n "$files" ]]; then
+            printf 'These files are not formatted:\n%s\n' "$files"
+            exit 1
+          fi
+
+  tests:
+    name: Unit tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Run tests with race detector
+        run: go test -race -cover ./...
+
+      - name: Verify module checksums
+        run: go mod verify
+
+  vet:
+    name: go vet
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Run go vet
+        run: go vet ./...
+
+  security:
+    name: Go security checks
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Install security tools
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+
+          GOBIN="$RUNNER_TEMP/bin" go install golang.org/x/vuln/cmd/govulncheck@v1.1.4
+          GOBIN="$RUNNER_TEMP/bin" go install github.com/securego/gosec/v2/cmd/gosec@v2.22.8
+
+      - name: Run govulncheck
+        run: |
+          "$RUNNER_TEMP/bin/govulncheck" ./...
+
+      - name: Run gosec
+        run: |
+          "$RUNNER_TEMP/bin/gosec" -quiet ./...
+
+  dockerfile:
+    name: Validate Dockerfile
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Check Dockerfile syntax
+        run: docker build --check .
+
+  container-check:
+    name: Build and scan container
+    needs:
+      - format
+      - tests
+      - vet
+      - security
+      - dockerfile
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Build image for scanning
+        env:
+          IMAGE_NAME: ghcr.io/${{ github.repository }}
+        shell: bash
+        run: |
+          image="$(printf '%s' "$IMAGE_NAME" | tr '[:upper:]' '[:lower:]')"
+          cache_args=(--cache-from type=gha,scope=litellm-memory-mcp)
+
+          if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
+            cache_args+=(--cache-to type=gha,mode=max,scope=litellm-memory-mcp)
+          fi
+
+          docker buildx build \
+            --file Dockerfile \
+            --tag "$image:ci-$GITHUB_SHA" \
+            "${cache_args[@]}" \
+            --load \
+            .
+
+      - name: Scan image with Trivy
+        env:
+          IMAGE_NAME: ghcr.io/${{ github.repository }}
+        shell: bash
+        run: |
+          image="$(printf '%s' "$IMAGE_NAME" | tr '[:upper:]' '[:lower:]')"
+
+          docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            -v "$HOME/.cache/trivy:/root/.cache/" \
+            aquasec/trivy:0.59.1 \
+            image \
+            --scanners vuln \
+            --severity HIGH,CRITICAL \
+            --ignore-unfixed \
+            --exit-code 1 \
+            "$image:ci-$GITHUB_SHA"
+
+  publish:
+    name: Publish image to GHCR
+    needs:
+      - format
+      - tests
+      - vet
+      - security
+      - dockerfile
+      - container-check
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Log in to GitHub Container Registry
+        env:
+          REGISTRY: ghcr.io
+          REGISTRY_USERNAME: ${{ github.actor }}
+          REGISTRY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          printf '%s' "$REGISTRY_PASSWORD" | docker login "$REGISTRY" \
+            --username "$REGISTRY_USERNAME" \
+            --password-stdin
+
+      - name: Build and publish image tags
+        env:
+          IMAGE_NAME: ghcr.io/${{ github.repository }}
+          REF_NAME: ${{ github.ref_name }}
+        shell: bash
+        run: |
+          image="$(printf '%s' "$IMAGE_NAME" | tr '[:upper:]' '[:lower:]')"
+          tag_args=("--tag" "$image:sha-${GITHUB_SHA:0:12}")
+
+          if [[ "$GITHUB_REF" == refs/heads/main || "$GITHUB_REF" == refs/heads/master ]]; then
+            tag_args+=("--tag" "$image:${REF_NAME}")
+          elif [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            if [[ ! "$REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]]; then
+              printf 'Tag %q is not a supported semantic version.\n' "$REF_NAME"
+              exit 1
+            fi
+
+            version="${REF_NAME#v}"
+            tag_args+=("--tag" "$image:$version" "--tag" "$image:latest")
+          else
+            printf 'Unsupported publish ref %q.\n' "$GITHUB_REF"
+            exit 1
+          fi
+
+          docker buildx build \
+            --file Dockerfile \
+            "${tag_args[@]}" \
+            --provenance=true \
+            --sbom=true \
+            --push \
+            .

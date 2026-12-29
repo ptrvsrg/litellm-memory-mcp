@@ -1,0 +1,44 @@
+name: Bug report
+description: Report a reproducible problem
+title: "[Bug]: "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Не включайте API-ключи, токены и другие секреты.
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      description: Укажите версию Docker-образа или commit.
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: Что произошло?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Приведите минимальные шаги воспроизведения.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Добавьте релевантные логи, предварительно удалив секреты.
+      render: text
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: ОС, Docker version, MCP client и LiteLLM version.
+    validations:
+      required: true

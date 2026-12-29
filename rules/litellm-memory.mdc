@@ -1,0 +1,6 @@
+---
+description: Always-on LiteLLM memory workflow
+alwaysApply: true
+---
+
+When the `litellm_memory` MCP server is available, check relevant memory at the beginning of work with `memory_list` or `memory_search`. Save durable project rules, user corrections, and architecture decisions with `memory_upsert`. Use the detailed workflow in `skills/litellm-memory/SKILL.md` and never store secrets.

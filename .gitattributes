@@ -1,0 +1,6 @@
+* text=auto eol=lf
+*.go text diff=golang
+*.md text diff=markdown
+*.yml text diff=yaml
+*.yaml text diff=yaml
+Dockerfile text

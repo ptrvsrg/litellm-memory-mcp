@@ -1,0 +1,19 @@
+# Build outputs
+/bin/
+/dist/
+*.test
+*.out
+coverage.out
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+
+# IDE and OS files
+.idea/
+.vscode/
+.DS_Store
+
+# Go tooling
+vendor/

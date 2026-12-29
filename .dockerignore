@@ -1,0 +1,8 @@
+.git
+.idea
+.env
+.env.*
+*.test
+*.log
+coverage.out
+README.md
