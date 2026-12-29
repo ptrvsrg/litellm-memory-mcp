@@ -91,8 +91,8 @@ jobs:
       - name: Run go vet
         run: go vet ./...
 
-  security:
-    name: Go security checks
+  govulncheck:
+    name: Go vulnerability scan
     runs-on: ubuntu-latest
 
     steps:
@@ -108,17 +108,40 @@ jobs:
           go-version-file: go.mod
           cache: true
 
-      - name: Install security tools
+      - name: Install govulncheck
         shell: bash
         run: |
           mkdir -p "$RUNNER_TEMP/bin"
 
-          GOBIN="$RUNNER_TEMP/bin" go install golang.org/x/vuln/cmd/govulncheck@v1.1.4
-          GOBIN="$RUNNER_TEMP/bin" go install github.com/securego/gosec/v2/cmd/gosec@v2.22.8
+          GOBIN="$RUNNER_TEMP/bin" go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
 
       - name: Run govulncheck
         run: |
           "$RUNNER_TEMP/bin/govulncheck" ./...
+
+  gosec:
+    name: gosec static analysis
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.ref }}
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Install gosec
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+
+          GOBIN="$RUNNER_TEMP/bin" go install github.com/securego/gosec/v2/cmd/gosec@v2.31.0
 
       - name: Run gosec
         run: |
@@ -144,7 +167,8 @@ jobs:
       - format
       - tests
       - vet
-      - security
+      - govulncheck
+      - gosec
       - dockerfile
     runs-on: ubuntu-latest
     permissions:
@@ -201,7 +225,8 @@ jobs:
       - format
       - tests
       - vet
-      - security
+      - govulncheck
+      - gosec
       - dockerfile
       - container-check
     if: github.event_name == 'push'
